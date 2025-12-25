@@ -1,0 +1,231 @@
+﻿<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>بازی فارسی سوم | خانم طالبی</title>
+
+<style>
+*{box-sizing:border-box;font-family:Tahoma}
+body{
+margin:0;min-height:100vh;
+display:flex;justify-content:center;align-items:center;
+background:#eee;
+}
+#box{
+width:100%;max-width:900px;
+min-height:520px;
+border-radius:20px;
+overflow:hidden;
+position:relative;
+}
+.bg{
+position:absolute;inset:0;
+background:url('bg.jpg') center/cover no-repeat;
+z-index:0;
+}
+.screen{display:none;height:100%}
+.active{display:block}
+
+.content{
+position:relative;
+z-index:2;
+padding:30px;
+text-align:center;
+background:rgba(255,255,255,.88);
+height:100%;
+}
+
+.board{
+background:#fff;
+padding:20px;
+border-radius:15px;
+font-size:20px;
+margin:20px auto;
+max-width:80%;
+}
+
+.option{
+background:#3498db;
+color:#fff;
+padding:14px;
+border-radius:15px;
+margin:10px auto;
+max-width:400px;
+cursor:pointer;
+}
+
+.option:hover{background:#2980b9}
+
+.stars{font-size:20px;margin-bottom:10px}
+
+button{
+padding:12px 30px;
+border:none;
+border-radius:15px;
+font-size:18px;
+cursor:pointer;
+background:#e74c3c;
+color:#fff;
+}
+</style>
+</head>
+
+<body>
+<div id="box">
+<div class="bg"></div>
+
+<audio id="bgMusic" src="bg-music.mp3" loop preload="auto"></audio>
+<audio id="correctSound" src="correct.mp3" preload="auto"></audio>
+<audio id="wrongSound" src="wrong.mp3" preload="auto"></audio>
+
+<!-- شروع -->
+<div id="start" class="screen active content">
+<h2>🌸 بازی فارسی پایه سوم 🌸</h2>
+<p>معلم: خانم طالبی 👩‍🏫</p>
+<input id="name" placeholder="نام و نام خانوادگی" style="padding:10px;width:80%">
+<br><br>
+<button onclick="startGame()" style="background:#2ecc71">🚀 شروع بازی</button>
+</div>
+
+<!-- بازی -->
+<div id="game" class="screen content">
+<div class="stars">⭐ ستاره‌ها: <span id="star">0</span></div>
+<div id="question" class="board"></div>
+<div id="options"></div>
+</div>
+
+<!-- پایان -->
+<div id="end" class="screen content">
+<h2>🏆 آفرین!</h2>
+<p id="result"></p>
+<button onclick="closeGame()">❌ بستن بازی</button>
+</div>
+
+</div>
+
+<script>
+// ===== اتصال به گوگل شیت (URL نهایی شما) =====
+const API_URL = "https://script.google.com/macros/s/AKfycbxpXCfnAnefMIZHFYjblsMft_VAWl5Y7RhYEbtM1Nss-hBmlv-81ZSI08AXQXMm21WP/exec";
+const teacher = "خانم طالبی";
+const grade = "سوم";
+const lesson = "فارسی";
+
+// ===== قفل یک‌بار شرکت =====
+function hasPlayed(name){
+return localStorage.getItem("played_"+name);
+}
+function markPlayed(name){
+localStorage.setItem("played_"+name,"yes");
+}
+
+// ===== صدا =====
+let audioOn=false;
+function enableAudio(){
+if(audioOn)return;
+audioOn=true;
+document.getElementById("bgMusic").play();
+}
+
+// ===== سوال‌ها =====
+const questions=[
+{q:"علی در حال توپ بازی است.",o:["گذشته","حال","آینده"],c:1},
+{q:"سال پیش، ما به مشهد رفتیم.",o:["گذشته","حال","آینده"],c:0},
+{q:"فردا عمویمان به دیدنمان خواهد آمد.",o:["گذشته","حال","آینده"],c:2},
+{q:"من در حال انجام بازی هستم.",o:["گذشته","حال","آینده"],c:1},
+{q:"هفته پیش یک کتاب داستان خریدم.",o:["گذشته","حال","آینده"],c:0},
+{q:"فردا با دوستانم فوتبال بازی خواهم کرد.",o:["گذشته","حال","آینده"],c:2},
+{q:"امروز مدرسه رفتم.",o:["گذشته","حال","آینده"],c:0},
+{q:"دیروز فیلم خوبی دیدم.",o:["گذشته","حال","آینده"],c:0},
+{q:"بعدازظهر یک بستنی خواهم خورد.",o:["گذشته","حال","آینده"],c:2},
+{q:"من هر روز به مدرسه ____.",o:["می‌روم","رفتم","خواهم رفت"],c:0},
+{q:"پرنده روی درخت ____.",o:["خواند","می‌خواند","خواهد خواند"],c:1},
+{q:"الان مادر غذا ____.",o:["پخت","می‌پزد","خواهد پخت"],c:1}
+];
+
+let i=0,score=0,stars=0,name="";
+
+// ===== شروع =====
+function startGame(){
+name=document.getElementById("name").value.trim();
+if(!name)return alert("نامت را بنویس 😊");
+
+if(hasPlayed(name)){
+alert("❌ شما قبلاً در این بازی شرکت کرده‌اید.");
+return;
+}
+
+enableAudio();
+show("game");
+load();
+}
+
+// ===== بارگذاری سوال =====
+function load(){
+if(i>=questions.length){
+show("end");
+sendResult();
+markPlayed(name);
+document.getElementById("result").innerText=
+`${name} عزیز 🌷\nامتیاز: ${score} از ${questions.length}\n⭐ ستاره‌ها: ${stars}`;
+return;
+}
+const q=questions[i];
+document.getElementById("question").innerText=q.q;
+const box=document.getElementById("options");
+box.innerHTML="";
+q.o.forEach((t,idx)=>{
+const d=document.createElement("div");
+d.className="option";
+d.innerText=t;
+d.onclick=()=>{
+enableAudio();
+check(idx);
+};
+box.appendChild(d);
+});
+}
+
+// ===== بررسی جواب =====
+function check(idx){
+if(idx===questions[i].c){
+score++;stars++;
+document.getElementById("correctSound").play();
+document.getElementById("star").innerText=stars;
+}else{
+document.getElementById("wrongSound").play();
+}
+i++;
+setTimeout(load,600);
+}
+
+// ===== ارسال نتیجه (روش پایدار) =====
+function sendResult(){
+  const data = new URLSearchParams();
+  data.append("teacher", teacher);
+  data.append("grade", grade);
+  data.append("lesson", lesson);
+  data.append("studentName", name);
+  data.append("score", score);
+  data.append("total", questions.length);
+  data.append("stars", stars);
+
+  fetch(API_URL,{
+    method:"POST",
+    body:data
+  });
+}
+
+// ===== بستن =====
+function closeGame(){
+window.close();
+setTimeout(()=>{window.location.href="about:blank";},200);
+}
+
+function show(id){
+document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active"));
+document.getElementById(id).classList.add("active");
+}
+</script>
+</body>
+</html>
